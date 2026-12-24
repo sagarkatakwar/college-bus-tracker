@@ -42,6 +42,32 @@ void main() {
     unawaited(feed.close());
   });
 
+  testWidgets('cutting GPS shows an estimate, then gives up', (tester) async {
+    final start = DateTime.now();
+    BusReading at(Duration ago) => BusReading(position: morningStops[2].position, speedKmh: 30, time: start.subtract(ago));
+    // The demo clock runs 20 times faster, so 3 seconds here is one minute on the bus.
+    final feed = StreamController<BusReading>();
+    final tracker = BusTracker(feed: feed.stream);
+    feed.add(at(const Duration(seconds: 3)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tracker.status, GpsStatus.estimated);
+    expect(answer('Where is the bus?', tracker), contains('estimate'));
+    tracker.cutGps(true);
+    feed.add(at(Duration.zero));
+    await tester.pump();
+    expect(tracker.hiddenPosition, isNotNull);
+    expect(tracker.status, GpsStatus.estimated);
+    expect(answer('Next stop?', tracker), contains('estimate'));
+    tracker.dispose();
+
+    final late = BusTracker(feed: Stream.value(at(const Duration(seconds: 20))))..cutGps(false);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(late.estimate, isNull);
+    expect(late.trip.currentStop, morningStops[2]);
+    late.dispose();
+    unawaited(feed.close());
+  });
+
   testWidgets('every tab opens and demo mode is labelled', (tester) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;

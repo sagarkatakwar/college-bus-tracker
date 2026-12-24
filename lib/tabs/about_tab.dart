@@ -22,7 +22,8 @@ class AboutTab extends StatelessWidget {
             if (demoMode) ...[
               const SizedBox(height: 12),
               const Text(
-                '$demoNotice The bus here drives the morning route at 20 times normal speed.',
+                '$demoNotice The bus here drives the morning route at 20 times normal speed. '
+                'Press Cut GPS on the map to see how the app guesses the position without it.',
                 style: TextStyle(height: 1.5),
               ),
             ],

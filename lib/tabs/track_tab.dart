@@ -10,6 +10,7 @@ import '../services/demo_bus.dart';
 
 const _blue = Color(0xFF1E3C72);
 const _green = Color(0xFF2E7D32);
+const _amber = Color(0xFF9A6700);
 
 class TrackTab extends StatefulWidget {
   const TrackTab({super.key, required this.tracker});
@@ -57,7 +58,14 @@ class _TrackTabState extends State<TrackTab> {
         return Stack(
           children: [
             _buildMap(tracker),
-            Positioned(top: 12, right: 12, child: _StatusChip(tracker)),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [_StatusChip(tracker), if (demoMode) _CutGpsButton(tracker)],
+              ),
+            ),
             Positioned(
               left: 12,
               right: 12,
@@ -128,6 +136,19 @@ class _TrackTabState extends State<TrackTab> {
             Polyline(points: _road, strokeWidth: 5, color: _blue.withValues(alpha: 0.55)),
           ],
         ),
+        if (tracker.estimate case final guess?)
+          CircleLayer(
+            circles: [
+              CircleMarker(
+                point: guess.position,
+                radius: 2 * guess.errorMetres,
+                useRadiusInMeter: true,
+                color: _amber.withValues(alpha: 0.18),
+                borderColor: _amber,
+                borderStrokeWidth: 2,
+              ),
+            ],
+          ),
         MarkerLayer(
           markers: [
             for (final stop in tracker.trip.stops)
@@ -137,12 +158,14 @@ class _TrackTabState extends State<TrackTab> {
                 point: stop.position,
                 builder: (_) => _StopDot(stop, passed: tracker.trip.hasPassed(stop)),
               ),
+            if (tracker.hiddenPosition case final hidden?)
+              Marker(width: 34, height: 34, point: hidden, builder: (_) => const _HiddenBus()),
             if (position != null)
               Marker(
                 width: 48,
                 height: 48,
                 point: position,
-                builder: (_) => _BusMarker(live: tracker.status == GpsStatus.live),
+                builder: (_) => _BusMarker(tracker.status),
               ),
           ],
         ),
@@ -175,20 +198,83 @@ class _StopDot extends StatelessWidget {
 }
 
 class _BusMarker extends StatelessWidget {
-  const _BusMarker({required this.live});
+  const _BusMarker(this.status);
 
-  final bool live;
+  final GpsStatus status;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: live ? const Color(0xFFE65100) : Colors.grey.shade700,
+        color: switch (status) {
+          GpsStatus.live => const Color(0xFFE65100),
+          GpsStatus.estimated => _amber,
+          _ => Colors.grey.shade700,
+        },
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 3))],
       ),
       child: const Icon(Icons.directions_bus, color: Colors.white, semanticLabel: 'Bus'),
+    );
+  }
+}
+
+/// The simulated bus, shown only while the demo hides GPS from the app.
+class _HiddenBus extends StatelessWidget {
+  const _HiddenBus();
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Real position, hidden from the app',
+      triggerMode: TooltipTriggerMode.tap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFE65100), width: 3),
+        ),
+        child: const Icon(Icons.directions_bus, size: 18, color: Color(0xFFE65100), semanticLabel: 'Real position'),
+      ),
+    );
+  }
+}
+
+class _CutGpsButton extends StatelessWidget {
+  const _CutGpsButton(this.tracker);
+
+  final BusTracker tracker;
+
+  @override
+  Widget build(BuildContext context) {
+    final hidden = tracker.hiddenPosition, shown = tracker.position;
+    final String? note;
+    if (!tracker.gpsCut || hidden == null || shown == null) {
+      note = null;
+    } else {
+      final metres = const Distance().distance(hidden, shown).round();
+      note = tracker.estimate != null ? 'Off by $metres m' : 'Too long without GPS';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FilledButton.tonalIcon(
+            onPressed: () => tracker.cutGps(!tracker.gpsCut),
+            icon: Icon(tracker.gpsCut ? Icons.gps_fixed : Icons.gps_off, size: 18),
+            label: Text(tracker.gpsCut ? 'Bring GPS back' : 'Cut GPS'),
+          ),
+          if (note != null)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+              child: Text(note, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -204,6 +290,8 @@ class _StatusChip extends StatelessWidget {
       _ when tracker.hasError => ('Connection problem', Icons.wifi_off, const Color(0xFFB3261E)),
       GpsStatus.live when demoMode => ('Simulated, ${DemoBus.speedUp}x speed', Icons.play_circle_outline, const Color(0xFF54627A)),
       GpsStatus.live => ('GPS live', Icons.gps_fixed, _green),
+      GpsStatus.estimated => ('No GPS, estimating', Icons.gps_not_fixed, _amber),
+      GpsStatus.old when tracker.gpsCut => ('GPS lost', Icons.gps_off, const Color(0xFFB3261E)),
       GpsStatus.old => ('Last seen ${tracker.lastSeen}', Icons.gps_off, const Color(0xFFB3261E)),
       GpsStatus.waiting => ('Waiting for GPS', Icons.gps_not_fixed, const Color(0xFF54627A)),
     };
@@ -233,15 +321,17 @@ class _TripCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final trip = tracker.trip, reading = tracker.reading;
     final next = trip.nextStop;
-    final minutes = next == null ? null : trip.minutesTo(next);
+    final minutes = next == null || !tracker.hasRecentPosition ? null : trip.minutesTo(next);
 
     final String now;
     if (reading == null) {
       now = 'No live data yet';
+    } else if (!tracker.hasRecentPosition) {
+      now = 'Not known. Showing the last position';
     } else if (trip.currentStop != null) {
       now = trip.currentStop!.name;
     } else {
-      now = 'On the way';
+      now = tracker.estimate == null ? 'On the way' : 'On the way (estimate)';
     }
 
     return Card(
@@ -258,7 +348,7 @@ class _TripCard extends StatelessWidget {
               children: [
                 Expanded(child: _Label('Now', now)),
                 const SizedBox(width: 12),
-                _Label('Speed', reading == null ? '–' : '${reading.speedKmh.round()} km/h', end: true),
+                _Label('Speed', reading == null || tracker.status != GpsStatus.live ? '–' : '${reading.speedKmh.round()} km/h', end: true),
               ],
             ),
             const Divider(height: 24),

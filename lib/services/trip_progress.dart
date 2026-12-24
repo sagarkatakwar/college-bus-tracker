@@ -17,7 +17,13 @@ class TripProgress {
   int _reached = -1;
   bool _atStop = false;
 
-  void update(BusReading reading) {
+  TripProgress copy() => TripProgress(stops)
+    .._reading = _reading
+    .._reached = _reached
+    .._atStop = _atStop;
+
+  /// Set [catchUp] after a gap in GPS, when the bus may have passed several stops.
+  void update(BusReading reading, {bool catchUp = false}) {
     final first = _reading == null;
     _reading = reading;
 
@@ -31,7 +37,7 @@ class TripProgress {
     // Look at the current stop and the next two, so one missed reading at a
     // stop doesn't leave the app stuck behind the bus.
     final from = first ? 0 : (_reached < 0 ? 0 : _reached);
-    final to = first ? stops.length - 1 : (_reached + 2).clamp(0, stops.length - 1);
+    final to = first || catchUp ? stops.length - 1 : (_reached + 2).clamp(0, stops.length - 1);
     for (var i = from; i <= to; i++) {
       if (_isAt(reading, stops[i])) {
         _reached = i;
@@ -40,7 +46,7 @@ class TripProgress {
       }
     }
     _atStop = false;
-    if (first) _reached = _guessLastStop(reading.position);
+    if (first || catchUp) _reached = _guessLastStop(reading.position, from);
   }
 
   /// The stop the bus is standing at, or null if it is between stops.
@@ -76,11 +82,11 @@ class TripProgress {
   bool _isAt(BusReading r, BusStop s) =>
       _distance.as(LengthUnit.Meter, r.position, s.position) <= stopRadiusMetres;
 
-  /// When the app opens mid-trip, pick the pair of stops the bus is between.
-  int _guessLastStop(LatLng p) {
-    var best = 0;
+  /// When the app opens mid-trip or GPS comes back, pick the pair of stops the bus is between.
+  int _guessLastStop(LatLng p, int from) {
+    var best = from;
     var bestDetour = double.infinity;
-    for (var i = 0; i < stops.length - 1; i++) {
+    for (var i = from; i < stops.length - 1; i++) {
       final a = stops[i].position, b = stops[i + 1].position;
       final detour = _distance.distance(a, p) + _distance.distance(p, b) - _distance.distance(a, b);
       if (detour < bestDetour) {

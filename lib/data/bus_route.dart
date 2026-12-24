@@ -1,5 +1,8 @@
 import 'package:latlong2/latlong.dart';
 
+import '../services/route_line.dart';
+import 'road_path.dart';
+
 class BusStop {
   const BusStop(this.name, this.shortName, this.time, this.position);
 
@@ -28,6 +31,15 @@ const List<BusStop> morningStops = [
   BusStop('Chatrapti Metro Station', 'Chatrapti', '8:27 AM', LatLng(21.10915, 79.06965)),
   BusStop('SVPCET College', 'College', '8:55 AM', LatLng(21.006317, 79.047138)),
 ];
+
+/// The road for the trip that [stopsFor] describes. The way back uses the same road.
+RouteLine roadFor({required bool returnTrip}) {
+  final points = [
+    for (final leg in roadPath)
+      for (final p in leg) LatLng(p[0], p[1]),
+  ];
+  return RouteLine(returnTrip ? points.reversed.toList() : points);
+}
 
 /// The bus goes to the college in the morning and back from 3 PM.
 bool isReturnTrip(DateTime now) => now.hour >= 15;
