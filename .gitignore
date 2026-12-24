@@ -29,3 +29,6 @@ android/local.properties
 android/gradlew
 android/gradlew.bat
 android/gradle/wrapper/gradle-wrapper.jar
+
+# Recorded rides show where I travel, so they stay on my computer
+/rides/
