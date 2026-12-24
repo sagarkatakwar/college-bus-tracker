@@ -1,0 +1,35 @@
+{
+    "name": "SVPCET Bus Tracker",
+    "short_name": "Bus Tracker",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#1E3C72",
+    "theme_color": "#1E3C72",
+    "description": "A college bus on a live map. Demo with simulated data.",
+    "orientation": "any",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
