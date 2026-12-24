@@ -6,7 +6,7 @@ A phone app that shows where our college bus is, which stop comes next and rough
 
 > Demo mode: simulated data, original hardware is no longer connected.
 
-<img src="screenshots/track.png" width="260" alt="Map with the bus on its route, the next stop and the arrival time"> <img src="screenshots/route.png" width="260" alt="List of the 12 stops, with the ones already passed ticked"> <img src="screenshots/ask.png" width="260" alt="Questions about the bus with short answers">
+<img src="docs/screenshots/track.png" width="260" alt="Map with the bus on its route, the next stop and the arrival time"> <img src="docs/screenshots/route.png" width="260" alt="List of the 12 stops, with the ones already passed ticked"> <img src="docs/screenshots/ask.png" width="260" alt="Questions about the bus with short answers">
 
 ## How it worked with the hardware
 
@@ -32,13 +32,13 @@ flutter pub get
 flutter run -d chrome
 ```
 
-To use a real bus, create a Supabase table `gps_data` with `id`, `latitude`, `longitude`, `speed` and `timestamp`, and turn on realtime for it. Copy `config.example.json` to `config.json`, fill in your project's URL and anon key, then run:
+To use a real bus, create a Supabase table `gps_data` with `id`, `latitude`, `longitude`, `speed` and `timestamp`, and turn on realtime for it. Copy `configs/config.example.json` to `configs/config.json`, fill in your project's URL and anon key, then run:
 
 ```
-flutter run --dart-define-from-file=config.json
+flutter run --dart-define-from-file=configs/config.json
 ```
 
-`config.json` is ignored by git. The switch between demo and real data is `DEMO_MODE` in that file.
+`configs/config.json` is ignored by git. The switch between demo and real data is `DEMO_MODE` in that file.
 
 ## Where things are
 

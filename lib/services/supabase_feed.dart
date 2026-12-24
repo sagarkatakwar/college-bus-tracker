@@ -5,7 +5,7 @@ import '../models/bus_reading.dart';
 
 Future<void> connectToSupabase() async {
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
-    throw StateError('Add SUPABASE_URL and SUPABASE_ANON_KEY to config.json, or use demo mode.');
+    throw StateError('Add SUPABASE_URL and SUPABASE_ANON_KEY to configs/config.json, or use demo mode.');
   }
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
 }
