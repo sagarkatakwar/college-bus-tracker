@@ -2,7 +2,9 @@
 
 A phone app that shows where our college bus is, which stop comes next and roughly when it arrives. I built it for the bus from Lokmanya Nagar to SVPCET College in Nagpur.
 
-**[Open the live demo](https://sagarkatakwar.github.io/college-bus-tracker/)** (the bus number, 3291, is already filled in)
+**[Open the live demo](https://sagarkatakwar.github.io/college-bus-tracker/)** (the bus number, 3291, is already filled in) or see [my other projects](https://sagarkatakwar.github.io).
+
+[![Tests](https://github.com/sagarkatakwar/college-bus-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/sagarkatakwar/college-bus-tracker/actions/workflows/tests.yml)
 
 > Demo mode: simulated data, original hardware is no longer connected.
 
@@ -12,32 +14,9 @@ A phone app that shows where our college bus is, which stop comes next and rough
 
 <img src="docs/screenshots/track.png" width="260" alt="Map with the bus on its route, the next stop and the arrival time"> <img src="docs/screenshots/route.png" width="260" alt="List of the 12 stops, with the ones already passed ticked"> <img src="docs/screenshots/ask.png" width="260" alt="Questions about the bus with short answers">
 
-## How it worked with the hardware
+## Results
 
-1. A NEO-6M GPS module on the bus gave the position to an ESP32.
-2. The ESP32 sent it as JSON over HTTP, using a SIM800L GSM module.
-3. Supabase stored each reading in a table called `gps_data`.
-4. The app listened to that table and moved the bus on the map.
-
-DC-DC buck converters powered the unit from the bus. The ESP32 firmware is not in this repo, and the original Supabase project is gone.
-
-## What the demo does
-
-A simulated bus drives the real 27 km morning route on a loop, at 20 times normal speed. It slows down for stops and waits at each one. Only the source of the readings is fake. The map, next stop and arrival time use the same code as they would with a real bus.
-
-The driver and the college phone numbers in the app are samples.
-
-## When GPS drops out
-
-A bus loses GPS under flyovers and between tall buildings, and the GSM link drops too. The old app kept showing the last point as if the bus had stopped there.
-
-The app now follows the bus with a small Kalman filter. It tracks two numbers, how far along the route the bus is and how fast it is going. When GPS goes quiet, the filter keeps moving along the road, slides back to the usual speed on this trip, and draws a circle that grows as it gets less sure. After five minutes it stops guessing and says GPS is lost. Press **Cut GPS** in the demo to see this next to the real position.
-
-With recorded rides, the filter also uses the phone's motion sensor to tell a standing bus from a moving one. The original bus unit had no motion sensor, so the live app can't do that yet.
-
-### Does it work on real rides?
-
-Not measured yet. The settings were picked by hand on simulated rides, and simulated rides can't answer this.
+Not measured on real rides yet. In a typical 60 second gap on a simulated ride, the estimate was 89 m off. I picked the settings by hand on simulated rides, so that number shows the code works and not how well it does on a real road.
 
 | GPS gap | Last GPS point | Route at last speed | Filter, no motion | Filter |
 |---|---|---|---|---|
@@ -52,6 +31,38 @@ dart run tool/test_rides.dart rides/first rides/second rides/third
 ```
 
 The first ride only draws the road. In the others, the tool hides GPS every 45 seconds and compares each method with the points it hid. `rides/` is ignored by git, because a recording shows where I travel. `dart run tool/test_rides.dart --simulated` checks that the tool runs.
+
+## How it works
+
+1. A NEO-6M GPS module on the bus gave the position to an ESP32.
+2. The ESP32 sent it as JSON over HTTP, using a SIM800L GSM module.
+3. Supabase stored each reading in a table called `gps_data`.
+4. The app listened to that table and moved the bus on the map.
+
+DC-DC buck converters powered the unit from the bus. The ESP32 firmware is not in this repo, and the original Supabase project is gone.
+
+### When GPS drops out
+
+A bus loses GPS under flyovers and between tall buildings, and the GSM link drops too. The old app kept showing the last point as if the bus had stopped there.
+
+The app now follows the bus with a small Kalman filter. It tracks two numbers, how far along the route the bus is and how fast it is going. When GPS goes quiet, the filter keeps moving along the road, slides back to the usual speed on this trip, and draws a circle that grows as it gets less sure. After five minutes it stops guessing and says GPS is lost. Press **Cut GPS** in the demo to see this next to the real position.
+
+With recorded rides, the filter also uses the phone's motion sensor to tell a standing bus from a moving one. The original bus unit had no motion sensor, so the live app can't do that yet.
+
+### What the demo does
+
+A simulated bus drives the real 27 km morning route on a loop, at 20 times normal speed. It slows down for stops and waits at each one. Only the source of the readings is fake. The map, next stop and arrival time use the same code as they would with a real bus.
+
+The driver and the college phone numbers in the app are samples.
+
+## What went wrong first
+
+- The old map screen kept asking the database for data in a loop, and opened a new connection every few seconds. It now listens once.
+- The next stop could be one behind the bus. It now follows the order of the route.
+- Arrival time and speed were calculated but never shown.
+- Old GPS readings showed as live. The app now estimates the position for a few minutes, then says when the bus was last seen.
+- The "AI assistant" was keyword matching and made up delays. It is now called Ask, and only answers from the bus position and the stop list.
+- I left out the login, admin and driver screens, because nothing in the app opened them.
 
 ## Run it
 
@@ -70,7 +81,9 @@ flutter run --dart-define-from-file=configs/config.json
 
 `configs/config.json` is ignored by git. The switch between demo and real data is `DEMO_MODE` in that file.
 
-## Where things are
+Run the tests with `flutter test`.
+
+## Files
 
 | File | What it does |
 |---|---|
@@ -84,19 +97,12 @@ flutter run --dart-define-from-file=configs/config.json
 | `lib/data/bus_route.dart` | Stops and scheduled times |
 | `tool/` | Tests the filter on recorded rides |
 
-## What I changed for this version
-
-- The old map screen kept asking the database for data in a loop, and opened a new connection every few seconds. It now listens once.
-- The next stop could be one behind the bus. It now follows the order of the route.
-- Arrival time and speed were calculated but never shown.
-- Old GPS readings showed as live. The app now estimates the position for a few minutes, then says when the bus was last seen.
-- The "AI assistant" was keyword matching and made up delays. It is now called Ask, and only answers from the bus position and the stop list.
-- I left out the login, admin and driver screens, because nothing in the app opened them.
-
 ## Limits
 
 - Arrival time is the distance between stops in straight lines divided by the current speed, or by 30 km/h when the bus is slow. It ignores traffic and bends in the road.
 - The return trip has no scheduled times, and assumes the bus uses the same road back.
 - This version is tested in a browser and with `flutter test`. It has not been tested on an Android phone or with the original hardware.
 
-Map and road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The route was drawn once with [OSRM](https://project-osrm.org/).
+## Credits and license
+
+Map and road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The route was drawn once with [OSRM](https://project-osrm.org/). The code is under the [MIT license](LICENSE).
