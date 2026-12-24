@@ -6,6 +6,10 @@ A phone app that shows where our college bus is, which stop comes next and rough
 
 > Demo mode: simulated data, original hardware is no longer connected.
 
+![Pipeline: GPS is matched to the bus route, phone motion becomes standing or moving, and a Kalman filter combines them into a position on the map with a circle of uncertainty.](docs/pipeline.svg)
+
+*Figure 1. How the app follows the bus when GPS drops out. The circle covers two standard deviations, and the gap shown is a typical one from a simulated ride, off by 89 m. The live demo runs without the motion input.*
+
 <img src="docs/screenshots/track.png" width="260" alt="Map with the bus on its route, the next stop and the arrival time"> <img src="docs/screenshots/route.png" width="260" alt="List of the 12 stops, with the ones already passed ticked"> <img src="docs/screenshots/ask.png" width="260" alt="Questions about the bus with short answers">
 
 ## How it worked with the hardware
